@@ -190,11 +190,23 @@ async def add_place_image(
 
     image_url = url
     if file is not None and file.filename:
+        allowed_types = {"image/jpeg", "image/png", "image/webp"}
+        if file.content_type not in allowed_types:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Unsupported image format. Use JPEG, PNG, or WebP.",
+            )
+        content = await file.read()
+        if len(content) > 5 * 1024 * 1024:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Image size must not exceed 5 MB.",
+            )
         UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         ext = Path(file.filename).suffix.lower() or ".jpg"
         filename = f"{uuid4().hex}{ext}"
         dest = UPLOAD_DIR / filename
-        dest.write_bytes(await file.read())
+        dest.write_bytes(content)
         image_url = f"/uploads/places/{filename}"
 
     if not image_url:

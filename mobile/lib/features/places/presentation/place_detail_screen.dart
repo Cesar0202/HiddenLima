@@ -97,6 +97,17 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
               ),
               actions: [
                 Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 8, right: 4),
+                  child: CircleAvatar(
+                    backgroundColor: AppColors.ivory.withValues(alpha: 0.9),
+                    child: IconButton(
+                      icon: const Icon(LucideIcons.flag, color: AppColors.charcoal, size: 18),
+                      tooltip: 'Reportar lugar',
+                      onPressed: () => _showReportDialog(context, ref, 'place', place.id),
+                    ),
+                  ),
+                ),
+                Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: CircleAvatar(
                     backgroundColor: AppColors.ivory.withValues(alpha: 0.9),
@@ -356,5 +367,64 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
         error: (err, _) => Center(child: Text('Error: $err')),
       ),
     );
+  }
+
+  Future<void> _showReportDialog(
+    BuildContext context,
+    WidgetRef ref,
+    String targetType,
+    String targetId,
+  ) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reportar contenido'),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'Describe el motivo del reporte...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final text = controller.text.trim();
+              if (text.isNotEmpty) Navigator.pop(ctx, text);
+            },
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || reason.isEmpty) return;
+    try {
+      await ref.read(dioProvider).post(
+        '/reports',
+        data: {
+          'target_type': targetType,
+          'target_id': targetId,
+          'reason': reason,
+        },
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reporte enviado. Gracias por avisarnos.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo enviar el reporte. Inicia sesión primero.')),
+        );
+      }
+    }
   }
 }

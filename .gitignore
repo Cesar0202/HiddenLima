@@ -36,3 +36,5 @@ admin/.vite/
 Thumbs.db
 .vscode/
 .idea/
+
+backend/uploads/
