@@ -1,7 +1,7 @@
 # HiddenLima
 
 > **Descubre lo que Lima esconde.**  
-> Plataforma de exploración urbana para Lima Metropolitana: aplicación móvil en Flutter, API REST en FastAPI + PostgreSQL/PostGIS y panel administrativo en React + TypeScript.
+> **Estado:** MVP (Producto Mínimo Viable) funcional — plataforma de exploración urbana para Lima Metropolitana: aplicación móvil en Flutter, API REST en FastAPI + PostgreSQL/PostGIS y panel administrativo en React + TypeScript.
 
 ## Estructura del Monorrepositorio
 
