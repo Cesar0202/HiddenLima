@@ -96,6 +96,20 @@ class PlaceModel {
   });
 
   factory PlaceModel.fromJson(Map<String, dynamic> json) {
+    String? resolvedCover = json['cover_image_url'] as String?;
+    if (resolvedCover == null && json['images'] is List) {
+      final imgs = json['images'] as List;
+      if (imgs.isNotEmpty) {
+        final cover = imgs.firstWhere(
+          (e) => e is Map && e['is_cover'] == true,
+          orElse: () => imgs.first,
+        );
+        if (cover is Map) {
+          resolvedCover = cover['url'] as String?;
+        }
+      }
+    }
+
     return PlaceModel(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -115,7 +129,7 @@ class PlaceModel {
       reviewCount: json['review_count'] as int? ?? 0,
       category: CategoryModel.fromJson(json['category'] as Map<String, dynamic>),
       district: DistrictModel.fromJson(json['district'] as Map<String, dynamic>),
-      coverImageUrl: json['cover_image_url'] as String?,
+      coverImageUrl: resolvedCover,
       distanceKm: (json['distance_km'] as num?)?.toDouble(),
     );
   }

@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
-  static const forestGreen = Color(0xFF183C32);
-  static const ivory = Color(0xFFF5F0E6);
-  static const sand = Color(0xFFDDA66C);
+  static const forestGreen = Color(0xFF1F3D2F);
+  static const ivory = Color(0xFFF3EEE3);
+  static const sand = Color(0xFFB4602F);
+  static const sandDark = Color(0xFFB4602F);
   static const charcoal = Color(0xFF252A27);
+  static const textSecondary = Color(0xFF6B635A);
   static const sage = Color(0xFFA7B7A0);
   static const white = Color(0xFFFFFFFF);
-  static const border = Color(0xFFE4DDD0);
+  static const border = Color(0xFFDCD3C2);
   static const error = Color(0xFFB33A3A);
 }
 
@@ -90,13 +92,13 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.white,
-        indicatorColor: AppColors.forestGreen.withValues(alpha: 0.12),
+        indicatorColor: AppColors.forestGreen.withValues(alpha: 0.14),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return GoogleFonts.inter(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? AppColors.forestGreen : AppColors.charcoal.withValues(alpha: 0.6),
+            color: isSelected ? AppColors.forestGreen : AppColors.textSecondary,
           );
         }),
       ),

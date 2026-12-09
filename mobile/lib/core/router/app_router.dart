@@ -81,15 +81,22 @@ class MainShellScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
-        destinations: const [
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        ),
+        child: NavigationBar(
+          height: 64,
+          elevation: 0,
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (index) {
+            navigationShell.goBranch(
+              index,
+              initialLocation: index == navigationShell.currentIndex,
+            );
+          },
+          destinations: const [
           NavigationDestination(
             icon: Icon(LucideIcons.compass),
             label: 'Explorar',
@@ -110,7 +117,8 @@ class MainShellScaffold extends StatelessWidget {
             icon: Icon(LucideIcons.user),
             label: 'Perfil',
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

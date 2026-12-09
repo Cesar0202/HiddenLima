@@ -37,20 +37,36 @@ class PlacesRepository {
     bool? isHiddenGem,
     bool? isWeekendPick,
   }) async {
-    final res = await _dio.get(
+    final baseParams = <String, dynamic>{
+      'page_size': 50,
+      if (q != null && q.isNotEmpty) 'q': q,
+      if (categoryId != null) 'category_id': categoryId,
+      if (districtId != null) 'district_id': districtId,
+      if (isHiddenGem != null) 'is_hidden_gem': isHiddenGem,
+      if (isWeekendPick != null) 'is_weekend_pick': isWeekendPick,
+    };
+
+    final res1 = await _dio.get(
       '/places',
-      queryParameters: {
-        if (q != null && q.isNotEmpty) 'q': q,
-        if (categoryId != null) 'category_id': categoryId,
-        if (districtId != null) 'district_id': districtId,
-        if (isHiddenGem != null) 'is_hidden_gem': isHiddenGem,
-        if (isWeekendPick != null) 'is_weekend_pick': isWeekendPick,
-      },
+      queryParameters: {...baseParams, 'page': 1},
     );
-    final items = res.data['items'] as List;
-    return items
+    final items1 = (res1.data['items'] as List)
         .map((e) => PlaceModel.fromJson(e as Map<String, dynamic>))
         .toList();
+    final total = res1.data['total'] as int? ?? items1.length;
+
+    if (items1.length < total) {
+      final res2 = await _dio.get(
+        '/places',
+        queryParameters: {...baseParams, 'page': 2},
+      );
+      final items2 = (res2.data['items'] as List)
+          .map((e) => PlaceModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      items1.addAll(items2);
+    }
+
+    return items1;
   }
 
   Future<PlaceModel> getPlaceDetail(String placeId) async {

@@ -5,6 +5,8 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import not_found
+from app.modules.categories.models import Category
+from app.modules.districts.models import District
 from app.modules.places.models import Place
 from app.modules.places.schemas import PaginatedPlaces, PlaceCreate, PlaceListItem
 
@@ -75,6 +77,8 @@ def list_places(
                 Place.name.ilike(term),
                 Place.description.ilike(term),
                 Place.address.ilike(term),
+                Place.district.has(District.name.ilike(term)),
+                Place.category.has(Category.name.ilike(term)),
             )
         )
     if category_id:

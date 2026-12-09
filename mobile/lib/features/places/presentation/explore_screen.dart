@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/places_repository.dart';
 import '../domain/place_models.dart';
 
-final allPlacesProvider = FutureProvider<List<PlaceModel>>((ref) {
-  return ref.watch(placesRepositoryProvider).searchPlaces();
+final allPlacesProvider = FutureProvider.autoDispose.family<List<PlaceModel>, String>((ref, query) {
+  return ref.watch(placesRepositoryProvider).searchPlaces(q: query.isEmpty ? null : query);
 });
 
 class ExploreScreen extends ConsumerStatefulWidget {
@@ -22,6 +23,7 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   String? _selectedCategoryId;
   String _searchQuery = '';
+  int _visibleCount = 0;
   final _searchController = TextEditingController();
 
   @override
@@ -50,53 +52,54 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
-    final allPlacesAsync = ref.watch(allPlacesProvider);
+    final allPlacesAsync = ref.watch(allPlacesProvider(_searchQuery));
 
     return Scaffold(
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(allPlacesProvider(_searchQuery));
+            await ref.read(allPlacesProvider(_searchQuery).future);
+          },
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
-                        Expanded(
-                          child: Text(
-                            'HiddenLima',
-                            style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                                  color: AppColors.forestGreen,
-                                  fontSize: 28,
-                                ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        Text(
+                          'HiddenLima',
+                          style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                                color: AppColors.forestGreen,
+                                fontSize: 24,
+                              ),
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.mapPin, size: 14, color: AppColors.forestGreen),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    'Lima Metropolitana',
-                                    style: Theme.of(context).textTheme.labelLarge,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.mapPin, size: 13, color: AppColors.forestGreen),
+                              const SizedBox(width: 5),
+                              Text(
+                                'Lima Metropolitana',
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 12),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -111,7 +114,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       controller: _searchController,
                       onChanged: (val) => setState(() => _searchQuery = val.trim()),
                       decoration: InputDecoration(
-                        hintText: 'Buscar rincones, distritos o categorías...',
+                        hintText: 'Buscar lugares, distritos o temas...',
+                        hintStyle: const TextStyle(fontSize: 13.5),
                         prefixIcon: const Icon(LucideIcons.search, size: 20),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
@@ -143,28 +147,43 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               child: SizedBox(
                 height: 48,
                 child: categoriesAsync.when(
-                  data: (categories) => ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final cat = categories[index];
-                      final isSelected = _selectedCategoryId == cat.id;
-                      return ChoiceChip(
-                        label: Text(cat.name),
-                        selected: isSelected,
-                        selectedColor: AppColors.forestGreen,
-                        backgroundColor: AppColors.white,
-                        labelStyle: TextStyle(
-                          color: isSelected ? AppColors.white : AppColors.charcoal,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        onSelected: (selected) {
-                          setState(() => _selectedCategoryId = selected ? cat.id : null);
-                        },
-                      );
+                  data: (categories) => ShaderMask(
+                    shaderCallback: (Rect bounds) {
+                      return const LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Colors.white, Colors.white, Colors.transparent],
+                        stops: [0.0, 0.90, 1.0],
+                      ).createShader(bounds);
                     },
+                    blendMode: BlendMode.dstIn,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.only(left: 20, right: 32),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: categories.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final cat = categories[index];
+                        final isSelected = _selectedCategoryId == cat.id;
+                        return ChoiceChip(
+                          label: Text(cat.name),
+                          selected: isSelected,
+                          selectedColor: AppColors.forestGreen,
+                          backgroundColor: AppColors.white,
+                          side: BorderSide(
+                            color: isSelected ? AppColors.forestGreen : AppColors.border,
+                            width: 1,
+                          ),
+                          labelStyle: TextStyle(
+                            color: isSelected ? AppColors.white : AppColors.charcoal,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          onSelected: (selected) {
+                            setState(() => _selectedCategoryId = selected ? cat.id : null);
+                          },
+                        );
+                      },
+                    ),
                   ),
                   loading: () => const SizedBox.shrink(),
                   error: (_, __) => const SizedBox.shrink(),
@@ -185,9 +204,20 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ];
                 }
 
-                final featured = filtered.where((p) => p.isFeatured).toList();
-                final hiddenGems = filtered.where((p) => p.isHiddenGem).toList();
-                final weekend = filtered.where((p) => p.isWeekendPick).toList();
+                final featured = filtered.where((p) => p.isFeatured).take(10).toList();
+                final featuredIds = featured.map((e) => e.id).toSet();
+                final hiddenGems = filtered
+                    .where((p) => p.isHiddenGem && !featuredIds.contains(p.id))
+                    .toList();
+                final hiddenIds = hiddenGems.map((e) => e.id).toSet();
+                final weekend = filtered
+                    .where((p) => p.isWeekendPick && !featuredIds.contains(p.id) && !hiddenIds.contains(p.id))
+                    .toList();
+                final weekendIds = weekend.map((e) => e.id).toSet();
+                final remainingPlaces = filtered
+                    .where((p) => !featuredIds.contains(p.id) && !hiddenIds.contains(p.id) && !weekendIds.contains(p.id))
+                    .toList();
+                final visiblePlaces = remainingPlaces.take(_visibleCount).toList();
 
                 return [
                   if (featured.isNotEmpty) ...[
@@ -202,6 +232,40 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     _sectionHeader(context, 'Planes de fin de semana', 'Ideales para recorrer sin prisa'),
                     _horizontalPlaceList(weekend),
                   ],
+                  if (remainingPlaces.isNotEmpty)
+                    _sectionHeader(context, 'Más lugares por descubrir', 'Explora el resto del catálogo (${remainingPlaces.length})'),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList.separated(
+                      itemCount: visiblePlaces.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) => SizedBox(
+                        height: 295,
+                        child: _EditorialPlaceCard(place: visiblePlaces[index]),
+                      ),
+                    ),
+                  ),
+                  if (_visibleCount < remainingPlaces.length)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                        child: OutlinedButton(
+                          onPressed: () => setState(() => _visibleCount += 10),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.forestGreen,
+                            side: const BorderSide(color: AppColors.forestGreen),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            'Ver más (${remainingPlaces.length - _visibleCount} restantes)',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
                   const SliverToBoxAdapter(child: SizedBox(height: 24)),
                 ];
               },
@@ -223,6 +287,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );
@@ -270,7 +335,7 @@ class _EditorialPlaceCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => context.push('/places/${place.id}'),
       child: Container(
-        width: 245,
+        width: (MediaQuery.of(context).size.width - 56).clamp(240.0, 290.0),
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(18),
@@ -287,8 +352,9 @@ class _EditorialPlaceCard extends StatelessWidget {
                   width: double.infinity,
                   child: place.coverImageUrl != null
                       ? CachedNetworkImage(
-                          imageUrl: place.coverImageUrl!,
+                          imageUrl: resolveMediaUrl(place.coverImageUrl!),
                           fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
                           placeholder: (_, __) => Container(color: AppColors.ivory),
                           errorWidget: (_, __, ___) => Container(
                             color: AppColors.sage.withValues(alpha: 0.3),
@@ -307,12 +373,13 @@ class _EditorialPlaceCard extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.forestGreen,
+                        color: AppColors.forestGreen.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.sand, width: 1),
                       ),
                       child: const Text(
                         'Rincón oculto',
-                        style: TextStyle(color: AppColors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: AppColors.ivory, fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -352,7 +419,7 @@ class _EditorialPlaceCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                             fontSize: 11,
                             letterSpacing: 1.0,
-                            color: AppColors.sand,
+                            color: AppColors.sandDark,
                             fontWeight: FontWeight.w700,
                           ),
                       maxLines: 1,
@@ -365,20 +432,33 @@ class _EditorialPlaceCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      place.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
                     const Spacer(),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             place.category.name,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (place.estimatedPriceText != null)
                           Text(
-                            place.priceLevel == 0 ? 'Gratis' : 'S/ ${place.priceLevel == 1 ? '10-20' : '20+'}',
+                            place.estimatedPriceText!,
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

@@ -7,6 +7,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/auth_provider.dart';
+import '../../saved/presentation/saved_screen.dart';
 import '../data/places_repository.dart';
 
 final placeReviewsProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, placeId) async {
@@ -83,12 +84,92 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
               pinned: true,
               backgroundColor: AppColors.forestGreen,
               foregroundColor: AppColors.white,
+              leading: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: CircleAvatar(
+                  backgroundColor: AppColors.ivory.withValues(alpha: 0.9),
+                  child: IconButton(
+                    icon: const Icon(LucideIcons.arrowLeft, color: AppColors.charcoal, size: 20),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    tooltip: 'Volver',
+                  ),
+                ),
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: CircleAvatar(
+                    backgroundColor: AppColors.ivory.withValues(alpha: 0.9),
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final savedList = ref.watch(savedPlacesProvider).maybeWhen(
+                              data: (list) => list,
+                              orElse: () => [],
+                            );
+                        final isSaved = savedList.any((p) => p.id == place.id);
+                        return IconButton(
+                          icon: Icon(
+                            isSaved ? Icons.bookmark : Icons.bookmark_border,
+                            color: isSaved ? AppColors.sand : AppColors.forestGreen,
+                            size: 22,
+                          ),
+                          tooltip: isSaved ? 'Quitar de guardados' : 'Guardar lugar',
+                          onPressed: () async {
+                            final auth = ref.read(authProvider);
+                            if (!auth.isAuthenticated) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Inicia sesión para guardar lugares.')),
+                              );
+                              return;
+                            }
+                            try {
+                              final dio = ref.read(dioProvider);
+                              final opts = Options(headers: {'Authorization': 'Bearer ${auth.accessToken}'});
+                              if (isSaved) {
+                                await dio.delete('/favorites/${place.id}', options: opts);
+                              } else {
+                                await dio.post('/favorites/${place.id}', options: opts);
+                              }
+                              ref.invalidate(savedPlacesProvider);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isSaved
+                                          ? 'Quitado de tus guardados.'
+                                          : '¡Lugar guardado en tus favoritos!',
+                                    ),
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('No se pudo actualizar favoritos.')),
+                                );
+                              }
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
               flexibleSpace: FlexibleSpaceBar(
                 background: place.coverImageUrl != null
                     ? CachedNetworkImage(
-                        imageUrl: place.coverImageUrl!,
+                        imageUrl: resolveMediaUrl(place.coverImageUrl!),
                         fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => Container(color: AppColors.forestGreen),
+                        filterQuality: FilterQuality.high,
+                        httpHeaders: const {'User-Agent': 'HiddenLimaApp/1.0'},
+                        placeholder: (_, __) => Container(color: AppColors.ivory),
+                        errorWidget: (_, __, ___) => Container(
+                          color: AppColors.forestGreen,
+                          child: const Center(
+                            child: Icon(LucideIcons.image, color: AppColors.ivory, size: 40),
+                          ),
+                        ),
                       )
                     : Container(color: AppColors.forestGreen),
               ),

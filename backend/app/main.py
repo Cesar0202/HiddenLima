@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
 from app.core.exceptions import AppException, app_exception_handler
@@ -52,6 +55,15 @@ def create_app() -> FastAPI:
     app.include_router(community_router, prefix=settings.API_V1_PREFIX)
     app.include_router(reports_router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_router, prefix=settings.API_V1_PREFIX)
+
+    base_dir = Path(__file__).resolve().parents[1]
+    uploads_dir = base_dir / "uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+
+    admin_ui_dir = base_dir / "static" / "admin"
+    admin_ui_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/admin-ui", StaticFiles(directory=str(admin_ui_dir), html=True), name="admin-ui")
 
     return app
 

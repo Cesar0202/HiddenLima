@@ -13,12 +13,18 @@ String get baseApiUrl {
   return 'http://localhost:8000/api/v1';
 }
 
+String resolveMediaUrl(String url) {
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  final origin = baseApiUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
+  return url.startsWith('/') ? '$origin$url' : '$origin/$url';
+}
+
 final dioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
       baseUrl: baseApiUrl,
       connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
       headers: {'Content-Type': 'application/json'},
     ),
   );

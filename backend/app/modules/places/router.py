@@ -41,7 +41,7 @@ def get_places(
     user_lng: Optional[float] = None,
     sort_by: str = Query(default="relevance", pattern="^(relevance|distance|rating|popularity)$"),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
     return list_places(
